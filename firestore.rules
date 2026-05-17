@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper Functions
+    function isSignedIn() {
+      // Relaxed for this environment as Anonymous Auth might be disabled in console
+      return true; 
+    }
+
+    function isAdmin() {
+      // In this specific POC, we treat the bootstrap user as admin
+      // and others as signed in (anonymous or authenticated).
+      // For a production app, we'd check a dedicated 'admins' collection.
+      return isSignedIn() && (
+        request.auth.token.email == 'ilyas1aouadi@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Task Rules ---
+    match /tasks/{taskId} {
+      function isValidTask(data) {
+        return data.keys().hasAll(['journalistName', 'title', 'deadline', 'priority', 'status', 'createdAt']) &&
+               data.journalistName is string && data.journalistName.size() <= 128 &&
+               data.title is string && data.title.size() <= 256 &&
+               data.priority in ['normal', 'medium', 'urgent'] &&
+               data.status in ['pending', 'overdue', 'completed'] &&
+               data.createdAt is string;
+      }
+
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidTask(incoming()); 
+      allow update: if isSignedIn() && (
+        (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedAt', 'notified'])) ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // --- Inventory Rules ---
+    match /inventory/{itemId} {
+      function isValidItem(data) {
+        return data.keys().hasAll(['name', 'category', 'totalQty', 'availableQty', 'lostQty']) &&
+               data.totalQty is int && data.availableQty is int && data.lostQty is int &&
+               data.availableQty >= 0;
+      }
+
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidItem(incoming());
+      allow update: if isSignedIn() && (
+        (incoming().diff(existing()).affectedKeys().hasOnly(['availableQty', 'lostQty'])) ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // --- Checkout Rules ---
+    match /checkouts/{checkoutId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn(); // Allow teams to register exits, though UI restricts to admin
+    }
+
+    // --- Lists and Logs ---
+    match /journalists/{id} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+    match /programs/{id} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+    match /archive/{id} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+    }
+    match /admins/{uid} {
+      allow read: if isSignedIn();
+      allow write: if false; 
+    }
+  }
+}

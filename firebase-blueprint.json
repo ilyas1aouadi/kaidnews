@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "Task": {
+      "title": "Task",
+      "description": "A mission or task assigned to a journalist.",
+      "type": "object",
+      "properties": {
+        "journalistName": { "type": "string" },
+        "title": { "type": "string" },
+        "departureTime": { "type": "string" },
+        "returnTime": { "type": "string" },
+        "deadline": { "type": "string", "format": "date-time" },
+        "priority": { "type": "string", "enum": ["normal", "medium", "urgent"] },
+        "status": { "type": "string", "enum": ["pending", "overdue", "completed"] },
+        "notified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["journalistName", "title", "deadline", "status", "createdAt"]
+    },
+    "Journalist": {
+      "title": "Journalist",
+      "description": "A journalist registered in the system.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" }
+      },
+      "required": ["name"]
+    },
+    "Program": {
+      "title": "Program",
+      "description": "An assignment type or program name.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" }
+      },
+      "required": ["name"]
+    },
+    "EquipmentItem": {
+      "title": "Equipment Item",
+      "description": "An item in the inventory.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "totalQty": { "type": "integer" },
+        "availableQty": { "type": "integer" },
+        "lostQty": { "type": "integer" }
+      },
+      "required": ["name", "category", "totalQty", "availableQty"]
+    },
+    "Checkout": {
+      "title": "Checkout",
+      "description": "An active equipment loan to a team.",
+      "type": "object",
+      "properties": {
+        "teamName": { "type": "string" },
+        "destination": { "type": "string" },
+        "date": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "qty": { "type": "integer" }
+            }
+          }
+        }
+      },
+      "required": ["teamName", "date", "items"]
+    },
+    "ArchiveEntry": {
+      "title": "Archive Entry",
+      "description": "A log of equipment movement.",
+      "type": "object",
+      "properties": {
+        "checkoutId": { "type": "string" },
+        "type": { "type": "string", "enum": ["checkout", "return"] },
+        "date": { "type": "string" },
+        "teamName": { "type": "string" },
+        "destination": { "type": "string" },
+        "items": { "type": "array" }
+      },
+      "required": ["type", "date", "teamName", "items"]
+    }
+  },
+  "firestore": {
+    "/tasks/{taskId}": { "schema": "Task", "description": "Journalist tasks" },
+    "/journalists/{journalistId}": { "schema": "Journalist", "description": "Registered journalists" },
+    "/programs/{programId}": { "schema": "Program", "description": "Assignment types" },
+    "/inventory/{itemId}": { "schema": "EquipmentItem", "description": "Inventory of equipment" },
+    "/checkouts/{checkoutId}": { "schema": "Checkout", "description": "Active equipment loans" },
+    "/archive/{archiveId}": { "schema": "ArchiveEntry", "description": "Equipment movement logs" }
+  }
+}
